@@ -2,11 +2,14 @@ import { z } from "zod";
 import { UserDoc } from "../models/user";
 import { SpecialtyDoc } from "../models/specialty";
 import { DoctorDoc } from "../models/doctor";
-import { AppointmentDoc } from "../models/appointment";
+import { APPOINTMENT_STATUS, AppointmentDoc } from "../models/appointment";
 import { ROLES } from "../types/roles";
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid id");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+const appointmentDate = z
+  .union([z.string().min(1), z.date()])
+  .pipe(z.coerce.date());
 
 //user
 const registerSchema = z.object({
@@ -95,6 +98,49 @@ const validateCreateDoctor = (data: DoctorDoc) =>
 const validateUpdateDoctor = (data: DoctorDoc) =>
   updateDoctorSchema.safeParse(data);
 
+//appointment
+
+const appointmentFields = {
+  patient: objectId,
+  doctor: objectId,
+  start: appointmentDate,
+  end: appointmentDate,
+  status: z.enum(APPOINTMENT_STATUS),
+  notes: z.string().trim().max(500),
+};
+
+const createAppointmentSchema = z
+  .object({
+    patient: appointmentFields.patient,
+    doctor: appointmentFields.doctor,
+    start: appointmentFields.start,
+    end: appointmentFields.end,
+    notes: appointmentFields.notes.optional(),
+  })
+  .refine((appointment) => appointment.end > appointment.start, {
+    path: ["end"],
+    message: "End must be after start",
+  });
+
+const updateAppointmentSchema = z
+  .object(appointmentFields)
+  .partial()
+  .refine(
+    (appointment) =>
+      !appointment.start ||
+      !appointment.end ||
+      appointment.end > appointment.start,
+    {
+      path: ["end"],
+      message: "End must be after start",
+    },
+  );
+
+const validateCreateAppointment = (data: AppointmentDoc) =>
+  createAppointmentSchema.safeParse(data);
+const validateUpdateAppointment = (data: AppointmentDoc) =>
+  updateAppointmentSchema.safeParse(data);
+
 export {
   validateRegister,
   validateLogin,
@@ -104,4 +150,6 @@ export {
   validateUpdateSpecialty,
   validateCreateDoctor,
   validateUpdateDoctor,
+  validateCreateAppointment,
+  validateUpdateAppointment,
 };

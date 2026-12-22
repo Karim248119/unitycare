@@ -1,10 +1,14 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validateUpdateDoctor = exports.validateCreateDoctor = exports.validateUpdateSpecialty = exports.validateSpecialty = exports.validateUpdateUser = exports.validateCreateUser = exports.validateLogin = exports.validateRegister = void 0;
+exports.validateUpdateAppointment = exports.validateCreateAppointment = exports.validateUpdateDoctor = exports.validateCreateDoctor = exports.validateUpdateSpecialty = exports.validateSpecialty = exports.validateUpdateUser = exports.validateCreateUser = exports.validateLogin = exports.validateRegister = void 0;
 const zod_1 = require("zod");
+const appointment_1 = require("../models/appointment");
 const roles_1 = require("../types/roles");
 const objectId = zod_1.z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid id");
 const time = zod_1.z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+const appointmentDate = zod_1.z
+    .union([zod_1.z.string().min(1), zod_1.z.date()])
+    .pipe(zod_1.z.coerce.date());
 //user
 const registerSchema = zod_1.z.object({
     name: zod_1.z
@@ -82,3 +86,37 @@ const validateCreateDoctor = (data) => createDoctorSchema.safeParse(data);
 exports.validateCreateDoctor = validateCreateDoctor;
 const validateUpdateDoctor = (data) => updateDoctorSchema.safeParse(data);
 exports.validateUpdateDoctor = validateUpdateDoctor;
+//appointment
+const appointmentFields = {
+    patient: objectId,
+    doctor: objectId,
+    start: appointmentDate,
+    end: appointmentDate,
+    status: zod_1.z.enum(appointment_1.APPOINTMENT_STATUS),
+    notes: zod_1.z.string().trim().max(500),
+};
+const createAppointmentSchema = zod_1.z
+    .object({
+    patient: appointmentFields.patient,
+    doctor: appointmentFields.doctor,
+    start: appointmentFields.start,
+    end: appointmentFields.end,
+    notes: appointmentFields.notes.optional(),
+})
+    .refine((appointment) => appointment.end > appointment.start, {
+    path: ["end"],
+    message: "End must be after start",
+});
+const updateAppointmentSchema = zod_1.z
+    .object(appointmentFields)
+    .partial()
+    .refine((appointment) => !appointment.start ||
+    !appointment.end ||
+    appointment.end > appointment.start, {
+    path: ["end"],
+    message: "End must be after start",
+});
+const validateCreateAppointment = (data) => createAppointmentSchema.safeParse(data);
+exports.validateCreateAppointment = validateCreateAppointment;
+const validateUpdateAppointment = (data) => updateAppointmentSchema.safeParse(data);
+exports.validateUpdateAppointment = validateUpdateAppointment;
